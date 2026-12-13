@@ -1,0 +1,2 @@
+# El proyecto utiliza únicamente bibliotecas incluidas en Python.
+# No requiere instalar dependencias externas.
