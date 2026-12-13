@@ -6,65 +6,71 @@ def programar_cita(id_paciente, id_dentista, fecha,
                    hora_inicio, duracion, motivo):
     """
     Programa una cita y verifica que el dentista esté disponible.
+    Devuelve el resultado y un mensaje específico.
     """
 
-    # 1. Validar los campos obligatorios
-    if not motivo.strip():
-        print("Error: el motivo de la cita es obligatorio.")
-        return False
+    # 1. Validar campos obligatorios
+    if not fecha.strip():
+        return False, "La fecha es obligatoria."
 
-    # 2. Validar el formato de la fecha y la hora
+    if not hora_inicio.strip():
+        return False, "La hora es obligatoria."
+
+    if not motivo.strip():
+        return False, "El motivo de la cita es obligatorio."
+
+    # 2. Validar fecha
     try:
         fecha_valida = datetime.strptime(fecha, "%Y-%m-%d")
+    except ValueError:
+        return False, "La fecha debe tener el formato AAAA-MM-DD."
+
+    # 3. Validar hora
+    try:
         hora_valida = datetime.strptime(hora_inicio, "%H:%M")
     except ValueError:
-        print("Error: utiliza fecha AAAA-MM-DD y hora HH:MM.")
-        return False
+        return False, "La hora debe tener el formato HH:MM."
 
-    # 3. Validar la duración
+    # 4. Validar duración
     try:
         duracion = int(duracion)
         if duracion <= 0:
-            print("Error: la duración debe ser mayor que cero.")
-            return False
-    except ValueError:
-        print("Error: la duración debe ser un número entero.")
-        return False
+            return False, "La duración debe ser mayor que cero."
+    except (ValueError, TypeError):
+        return False, "La duración debe ser un número entero."
 
-    # Evitar que una cita termine al día siguiente
-    inicio = datetime.combine(fecha_valida.date(), hora_valida.time())
+    inicio = datetime.combine(
+        fecha_valida.date(), hora_valida.time()
+    )
     fin = inicio + timedelta(minutes=duracion)
 
     if fin.date() != inicio.date():
-        print("Error: la cita no puede terminar al día siguiente.")
-        return False
+        return False, "La cita no puede terminar al día siguiente."
 
     conexion = None
 
     try:
         conexion = conectar()
 
-        # 4. Comprobar que el paciente exista
+        # 5. Comprobar que el paciente exista
         paciente = conexion.execute(
             "SELECT id_paciente FROM PACIENTE WHERE id_paciente = ?",
             (id_paciente,)
         ).fetchone()
 
         if paciente is None:
-            print("Error: el paciente no existe.")
-            return False
+            return False, "El paciente seleccionado no existe."
 
-        # 5. Comprobar que el dentista exista
+        # 6. Comprobar que el dentista exista
         dentista = conexion.execute(
             "SELECT id_dentista FROM DENTISTA WHERE id_dentista = ?",
             (id_dentista,)
         ).fetchone()
 
         if dentista is None:
-            print("Error: el dentista no existe.")
-            return False
+            return False, "El dentista seleccionado no existe."
 
-        # 6. Obtener los identificadores de los estados
+        # 7. Obtener los estados necesarios
         estado_agendada = conexion.execute(
             "SELECT id_estado FROM ESTADO_CITA "
             "WHERE nombre_estado = 'Agendada'"
@@ -76,10 +82,9 @@ def programar_cita(id_paciente, id_dentista, fecha,
         ).fetchone()
 
         if estado_agendada is None or estado_cancelada is None:
-            print("Error: no se encontraron los estados necesarios.")
-            return False
+            return False, "No se encontraron los estados necesarios."
 
-        # 7. Comprobar que no existan citas empalmadas
+        # 8. Comprobar que no existan citas empalmadas
         conflicto = conexion.execute(
             """
             SELECT id_cita
@@ -101,10 +106,9 @@ def programar_cita(id_paciente, id_dentista, fecha,
         ).fetchone()
 
         if conflicto is not None:
-            print("Error: el dentista ya tiene una cita en ese horario.")
-            return False
+            return False, "El dentista ya tiene una cita en ese horario."
 
-        # 8. Guardar la nueva cita
+        # 9. Guardar la cita
         cursor = conexion.execute(
             """
             INSERT INTO CITA
@@ -125,14 +129,10 @@ def programar_cita(id_paciente, id_dentista, fecha,
 
         conexion.commit()
 
-        print("Cita programada correctamente.")
-        print("Identificador de la cita:", cursor.lastrowid)
-
-        return True
+        return True, f"Cita programada correctamente. ID: {cursor.lastrowid}"
 
     except Exception as error:
-        print("Error al programar la cita:", error)
-        return False
+        return False, f"No se pudo guardar la cita: {error}"
 
     finally:
         if conexion is not None:
