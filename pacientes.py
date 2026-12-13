@@ -28,6 +28,8 @@ def registrar_paciente(nombre, telefono, fecha_nacimiento, observaciones=""):
         return False
 
     # Guardar el paciente en la base de datos
+    conexion = None
+
     try:
         conexion = conectar()
 
@@ -42,7 +44,6 @@ def registrar_paciente(nombre, telefono, fecha_nacimiento, observaciones=""):
         )
 
         conexion.commit()
-        conexion.close()
 
         print("Paciente registrado correctamente.")
         return True
@@ -50,3 +51,41 @@ def registrar_paciente(nombre, telefono, fecha_nacimiento, observaciones=""):
     except Exception as error:
         print("Error al registrar el paciente:", error)
         return False
+
+    finally:
+        if conexion is not None:
+            conexion.close()
+
+
+def consultar_pacientes(busqueda=""):
+    """
+    Consulta los pacientes registrados.
+    Permite buscar por nombre o teléfono.
+    Si no se escribe nada, muestra todos los pacientes.
+    """
+
+    conexion = None
+
+    try:
+        conexion = conectar()
+
+        pacientes = conexion.execute(
+            """
+            SELECT id_paciente, nombre, telefono,
+                   fecha_nacimiento, observaciones
+            FROM PACIENTE
+            WHERE nombre LIKE ? OR telefono LIKE ?
+            ORDER BY nombre
+            """,
+            (f"%{busqueda.strip()}%", f"%{busqueda.strip()}%")
+        ).fetchall()
+
+        return pacientes
+
+    except Exception as error:
+        print("Error al consultar pacientes:", error)
+        return []
+
+    finally:
+        if conexion is not None:
+            conexion.close()

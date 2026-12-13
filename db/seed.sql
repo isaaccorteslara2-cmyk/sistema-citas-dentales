@@ -2,7 +2,7 @@
 -- DATOS DE PRUEBA: PACIENTE
 -- =====================================
 
-INSERT INTO PACIENTE
+INSERT OR IGNORE INTO PACIENTE
 (id_paciente, nombre, telefono, fecha_nacimiento, observaciones)
 VALUES
 (1, 'Carlos Ramirez', '5512345678', '1995-04-12', 'Paciente nuevo'),
@@ -16,7 +16,7 @@ VALUES
 -- DATOS DE PRUEBA: DENTISTA
 -- =====================================
 
-INSERT INTO DENTISTA
+INSERT OR IGNORE INTO DENTISTA
 (id_dentista, nombre)
 VALUES
 (1, 'Dr. Juan Perez'),
@@ -27,7 +27,7 @@ VALUES
 -- DATOS DE PRUEBA: ESTADO_CITA
 -- =====================================
 
-INSERT INTO ESTADO_CITA
+INSERT OR IGNORE INTO ESTADO_CITA
 (id_estado, nombre_estado)
 VALUES
 (1, 'Agendada'),
@@ -41,7 +41,7 @@ VALUES
 -- DATOS DE PRUEBA: CITA
 -- =====================================
 
-INSERT INTO CITA
+INSERT OR IGNORE INTO CITA
 (id_cita, id_paciente, id_dentista, id_estado,
  fecha, hora_inicio, duracion, motivo)
 VALUES

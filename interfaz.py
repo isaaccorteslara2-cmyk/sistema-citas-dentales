@@ -3,9 +3,12 @@ import tkinter as tk
 from tkinter import ttk
 from tkinter import messagebox
 from pacientes import registrar_paciente as guardar_paciente
+from pacientes import consultar_pacientes
 from dentistas import registrar_dentista as guardar_dentista
 from database import conectar
 from citas import programar_cita as programar_cita_db
+from citas import cambiar_estado_cita
+from citas import consultar_agenda_dentista
 # =====================================
 # VENTANA PRINCIPAL
 # =====================================
@@ -287,10 +290,96 @@ def programar_cita():
     ).pack(pady=20)
 
 
+
+def consultar_pacientes_gui():
+    ventana_pacientes = tk.Toplevel(ventana)
+    ventana_pacientes.title("Consultar pacientes")
+    ventana_pacientes.geometry("850x450")
+    ventana_pacientes.resizable(False, False)
+
+    tk.Label(
+        ventana_pacientes,
+        text="CONSULTA DE PACIENTES",
+        font=("Arial", 16, "bold")
+    ).pack(pady=15)
+
+    marco_busqueda = tk.Frame(ventana_pacientes)
+    marco_busqueda.pack(pady=10)
+
+    tk.Label(
+        marco_busqueda,
+        text="Buscar por nombre o teléfono:"
+    ).pack(side="left", padx=5)
+
+    entrada_busqueda = tk.Entry(marco_busqueda, width=30)
+    entrada_busqueda.pack(side="left", padx=5)
+
+    marco_tabla = tk.Frame(ventana_pacientes)
+    marco_tabla.pack(fill="both", expand=True, padx=10, pady=10)
+
+    columnas = (
+        "id", "nombre", "telefono", "fecha", "observaciones"
+    )
+
+    tabla = ttk.Treeview(
+        marco_tabla,
+        columns=columnas,
+        show="headings"
+    )
+
+    tabla.heading("id", text="ID")
+    tabla.heading("nombre", text="Nombre")
+    tabla.heading("telefono", text="Teléfono")
+    tabla.heading("fecha", text="Fecha de nacimiento")
+    tabla.heading("observaciones", text="Observaciones")
+
+    tabla.column("id", width=40)
+    tabla.column("nombre", width=160)
+    tabla.column("telefono", width=110)
+    tabla.column("fecha", width=130)
+    tabla.column("observaciones", width=300)
+
+    tabla.pack(side="left", fill="both", expand=True)
+
+    def buscar():
+        for elemento in tabla.get_children():
+            tabla.delete(elemento)
+
+        pacientes = consultar_pacientes(entrada_busqueda.get())
+
+        for paciente in pacientes:
+            tabla.insert("", "end", values=paciente)
+
+        if not pacientes:
+            messagebox.showinfo(
+                "Búsqueda",
+                "No se encontraron pacientes."
+            )
+
+    tk.Button(
+        marco_busqueda,
+        text="Buscar",
+        command=buscar
+    ).pack(side="left", padx=5)
+
+    tk.Button(
+        ventana_pacientes,
+        text="Mostrar todos",
+        width=20,
+        command=lambda: (
+            entrada_busqueda.delete(0, tk.END),
+            buscar()
+        )
+    ).pack(pady=10)
+
+    buscar()
+
+
+
 def consultar_citas():
     ventana_citas = tk.Toplevel(ventana)
     ventana_citas.title("Consultar citas")
-    ventana_citas.geometry("1000x450")
+    ventana_citas.geometry("1000x550")
 
     titulo = tk.Label(
         ventana_citas,
@@ -342,45 +431,250 @@ def consultar_citas():
     tabla.pack(side="left", fill="both", expand=True)
     desplazamiento.pack(side="right", fill="y")
 
+    def cargar_citas():
+        for elemento in tabla.get_children():
+            tabla.delete(elemento)
+
+        conexion = None
+
+        try:
+            conexion = conectar()
+
+            registros = conexion.execute("""
+                SELECT
+                    CITA.id_cita,
+                    PACIENTE.nombre,
+                    DENTISTA.nombre,
+                    CITA.fecha,
+                    CITA.hora_inicio,
+                    CITA.duracion,
+                    CITA.motivo,
+                    ESTADO_CITA.nombre_estado
+                FROM CITA
+                INNER JOIN PACIENTE
+                    ON CITA.id_paciente = PACIENTE.id_paciente
+                INNER JOIN DENTISTA
+                    ON CITA.id_dentista = DENTISTA.id_dentista
+                INNER JOIN ESTADO_CITA
+                    ON CITA.id_estado = ESTADO_CITA.id_estado
+                ORDER BY CITA.fecha, CITA.hora_inicio
+            """).fetchall()
+
+            for cita in registros:
+                tabla.insert("", "end", values=cita)
+
+            if not registros:
+                messagebox.showinfo(
+                    "Consultar citas",
+                    "No hay citas registradas."
+                )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Error",
+                f"No se pudieron consultar las citas:\n{error}"
+            )
+
+        finally:
+            if conexion is not None:
+                conexion.close()
+
+    marco_estado = tk.Frame(ventana_citas)
+    marco_estado.pack(pady=15)
+
+    tk.Label(
+        marco_estado,
+        text="Nuevo estado:"
+    ).pack(side="left", padx=5)
+
+    lista_estados = ttk.Combobox(
+        marco_estado,
+        width=20,
+        state="readonly",
+        values=(
+    "Confirmada",
+    "Cancelada",
+    "Atendida",
+    "Inasistencia"
+)
+    )
+    lista_estados.pack(side="left", padx=5)
+
+    def actualizar_estado():
+        seleccion = tabla.selection()
+
+        if not seleccion:
+            messagebox.showwarning(
+                "Seleccionar cita",
+                "Selecciona una cita de la tabla."
+            )
+            return
+
+        nuevo_estado = lista_estados.get()
+
+        if not nuevo_estado:
+            messagebox.showwarning(
+                "Seleccionar estado",
+                "Selecciona el nuevo estado de la cita."
+            )
+            return
+
+        datos_cita = tabla.item(seleccion[0], "values")
+        id_cita = int(datos_cita[0])
+
+        exito, mensaje = cambiar_estado_cita(
+            id_cita, nuevo_estado
+        )
+
+        if exito:
+            messagebox.showinfo(
+                "Estado actualizado",
+                mensaje
+            )
+            cargar_citas()
+        else:
+            messagebox.showerror(
+                "Error",
+                mensaje
+            )
+
+    tk.Button(
+        marco_estado,
+        text="Cambiar estado",
+        width=20,
+        command=actualizar_estado
+    ).pack(side="left", padx=10)
+
+    cargar_citas()
+
+
+def consultar_agenda_dentista_gui():
+    ventana_agenda = tk.Toplevel(ventana)
+    ventana_agenda.title("Agenda diaria por dentista")
+    ventana_agenda.geometry("850x450")
+    ventana_agenda.resizable(False, False)
+
+    tk.Label(
+        ventana_agenda,
+        text="CONSULTA DE AGENDA DIARIA",
+        font=("Arial", 16, "bold")
+    ).pack(pady=15)
+
+
+
+
+    conexion = None
+
     try:
         conexion = conectar()
 
-        registros = conexion.execute("""
-            SELECT
-                CITA.id_cita,
-                PACIENTE.nombre,
-                DENTISTA.nombre,
-                CITA.fecha,
-                CITA.hora_inicio,
-                CITA.duracion,
-                CITA.motivo,
-                ESTADO_CITA.nombre_estado
-            FROM CITA
-            INNER JOIN PACIENTE
-                ON CITA.id_paciente = PACIENTE.id_paciente
-            INNER JOIN DENTISTA
-                ON CITA.id_dentista = DENTISTA.id_dentista
-            INNER JOIN ESTADO_CITA
-                ON CITA.id_estado = ESTADO_CITA.id_estado
-            ORDER BY CITA.fecha, CITA.hora_inicio
-        """).fetchall()
+        dentistas = conexion.execute(
+            "SELECT id_dentista, nombre FROM DENTISTA ORDER BY nombre"
+        ).fetchall()
 
-        conexion.close()
+    finally:
+        if conexion is not None:
+            conexion.close()
 
-        for cita in registros:
+
+
+
+    tk.Label(
+        ventana_agenda,
+        text="Selecciona al dentista:"
+    ).pack()
+
+    lista_dentistas = ttk.Combobox(
+        ventana_agenda,
+        width=40,
+        state="readonly",
+        values=[
+            f"{dentista[0]} - {dentista[1]}"
+            for dentista in dentistas
+        ]
+    )
+    lista_dentistas.pack(pady=5)
+
+    tk.Label(
+        ventana_agenda,
+        text="Fecha (AAAA-MM-DD):"
+    ).pack()
+
+    entrada_fecha = tk.Entry(ventana_agenda, width=30)
+    entrada_fecha.pack(pady=5)
+
+    columnas = (
+        "id", "paciente", "hora", "duracion", "motivo", "estado"
+    )
+
+    tabla = ttk.Treeview(
+        ventana_agenda,
+        columns=columnas,
+        show="headings",
+        height=10
+    )
+
+    encabezados = {
+        "id": "ID",
+        "paciente": "Paciente",
+        "hora": "Hora",
+        "duracion": "Duración",
+        "motivo": "Motivo",
+        "estado": "Estado"
+    }
+
+    anchos = {
+        "id": 40,
+        "paciente": 180,
+        "hora": 80,
+        "duracion": 90,
+        "motivo": 200,
+        "estado": 110
+    }
+
+    for columna in columnas:
+        tabla.heading(columna, text=encabezados[columna])
+        tabla.column(columna, width=anchos[columna])
+
+    tabla.pack(padx=10, pady=10, fill="both", expand=True)
+
+    def buscar_agenda():
+        if not lista_dentistas.get():
+            messagebox.showwarning(
+                "Seleccionar dentista",
+                "Selecciona un dentista."
+            )
+            return
+
+        id_dentista = int(lista_dentistas.get().split(" - ")[0])
+        fecha = entrada_fecha.get().strip()
+
+        exito, resultado = consultar_agenda_dentista(
+            id_dentista, fecha
+        )
+
+        for elemento in tabla.get_children():
+            tabla.delete(elemento)
+
+        if not exito:
+            messagebox.showerror("Error", resultado)
+            return
+
+        for cita in resultado["citas"]:
             tabla.insert("", "end", values=cita)
 
-        if not registros:
+        if not resultado["citas"]:
             messagebox.showinfo(
-                "Consultar citas",
-                "No hay citas registradas."
+                "Agenda diaria",
+                "No hay citas registradas para ese dentista en esa fecha."
             )
 
-    except Exception as error:
-        messagebox.showerror(
-            "Error",
-            f"No se pudieron consultar las citas:\n{error}"
-        )
+    tk.Button(
+        ventana_agenda,
+        text="Consultar agenda",
+        width=20,
+        command=buscar_agenda
+    ).pack(pady=10)
 
 
 boton_paciente = tk.Button(
@@ -391,6 +685,26 @@ boton_paciente = tk.Button(
     command=registrar_paciente
 )
 boton_paciente.pack(pady=7)
+
+
+boton_agenda = tk.Button(
+    marco_menu,
+    text="Consultar agenda diaria",
+    width=30,
+    height=2,
+    command=consultar_agenda_dentista_gui
+)
+boton_agenda.pack(pady=7)
+
+
+boton_consultar_pacientes = tk.Button(
+    marco_menu,
+    text="Consultar pacientes",
+    width=30,
+    height=2,
+    command=consultar_pacientes_gui
+)
+boton_consultar_pacientes.pack(pady=7)
 
 
 boton_dentista = tk.Button(
