@@ -37,6 +37,13 @@ sistema-citas-dentales/
 
 ## Instrucciones de ejecución
 
+Antes de ejecutar el sistema, se puede comprobar la versión de Python instalada mediante el siguiente comando:
+
+```powershell
+python --version
+```
+
+Se requiere Python 3.10 o superior.
 1. Descargar o clonar el repositorio.
 2. Abrir una terminal en la carpeta principal del proyecto.
 3. Ejecutar:
