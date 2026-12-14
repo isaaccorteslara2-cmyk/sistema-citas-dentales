@@ -3,7 +3,6 @@ from tkinter import ttk
 from tkinter import messagebox
 
 import servicios
-import datos
 # =====================================
 # VENTANA PRINCIPAL
 # =====================================
@@ -169,8 +168,8 @@ def iniciar_interfaz():
             font=("Arial", 16, "bold")
         ).pack(pady=15)
 
-        pacientes = datos.obtener_pacientes()
-        dentistas = datos.obtener_dentistas()
+        pacientes = servicios.consultar_pacientes()
+        dentistas = servicios.consultar_dentistas()
 
         if not pacientes:
             messagebox.showwarning(
@@ -557,7 +556,7 @@ def iniciar_interfaz():
 
 
 
-        dentistas = datos.obtener_dentistas()
+        dentistas = servicios.consultar_dentistas()
 
         if not dentistas:
             messagebox.showwarning(

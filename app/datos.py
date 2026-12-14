@@ -306,6 +306,7 @@ def insertar_cita(id_paciente, id_dentista, fecha,
         if conexion is not None:
             conexion.close()
 
+
 def obtener_datos_cita(id_cita):
     conexion = None
 
@@ -315,14 +316,16 @@ def obtener_datos_cita(id_cita):
         cita = conexion.execute(
             """
             SELECT
-                id_cita,
-                id_dentista,
-                fecha,
-                hora_inicio,
-                duracion,
-                id_estado
+                CITA.id_cita,
+                CITA.id_dentista,
+                CITA.fecha,
+                CITA.hora_inicio,
+                CITA.duracion,
+                ESTADO_CITA.nombre_estado
             FROM CITA
-            WHERE id_cita = ?
+            INNER JOIN ESTADO_CITA
+                ON CITA.id_estado = ESTADO_CITA.id_estado
+            WHERE CITA.id_cita = ?
             """,
             (id_cita,)
         ).fetchone()
@@ -332,6 +335,7 @@ def obtener_datos_cita(id_cita):
     finally:
         if conexion is not None:
             conexion.close()
+
 
 def obtener_citas():
     conexion = None

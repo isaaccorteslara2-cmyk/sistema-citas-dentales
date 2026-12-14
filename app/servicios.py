@@ -240,23 +240,41 @@ def consultar_agenda_dentista(id_dentista, fecha):
 
 
 
+
 def cambiar_estado_cita(id_cita, nuevo_estado):
 
-    estados_permitidos = [
-        "Confirmada",
-        "Cancelada",
-        "Atendida",
-        "Inasistencia"
-    ]
-
-    if nuevo_estado not in estados_permitidos:
-        return False, "El estado seleccionado no es válido."
+    transiciones_permitidas = {
+        "Agendada": [
+            "Confirmada",
+            "Atendida",
+            "Cancelada",
+            "Inasistencia"
+        ],
+        "Confirmada": [
+            "Atendida",
+            "Cancelada",
+            "Inasistencia"
+        ],
+        "Atendida": [],
+        "Cancelada": [],
+        "Inasistencia": []
+    }
 
     try:
         cita = datos.obtener_datos_cita(id_cita)
 
         if cita is None:
             return False, "La cita indicada no existe."
+
+        estado_actual = cita[5]
+
+        if nuevo_estado not in transiciones_permitidas.get(
+            estado_actual, []
+        ):
+            return False, (
+                f"No se permite cambiar la cita de "
+                f"{estado_actual} a {nuevo_estado}."
+            )
 
         if nuevo_estado != "Cancelada":
 
@@ -283,4 +301,5 @@ def cambiar_estado_cita(id_cita, nuevo_estado):
 
     except Exception as error:
         return False, f"No se pudo cambiar el estado: {error}"
+
 
